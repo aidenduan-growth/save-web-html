@@ -1,5 +1,6 @@
 // Adapted from pumi-hub/stunning-sniffle scripts/export.cjs @ d15bc645412199102e9f089592566c182027ec13
 const mobile=process.argv[6]==='mobile';
+const fluid=process.argv[7]==='fluid';
 const runtime=require('node:path').join(require('node:os').homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const fs=require('node:fs'),{pathToFileURL}=require('node:url'),{chromium}=require(require.resolve('playwright',{paths:[__dirname,runtime]}));
 const [url,out,w='400',h='1238']=process.argv.slice(2).filter(x=>x!=='--live'),viewport={width:+w,height:+h};
@@ -35,7 +36,7 @@ try{
   if(await p.evaluate(()=>scrollY+innerHeight>=document.documentElement.scrollHeight-2))break
  }
  await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(700);
- console.log({mobile,viewport,original:await p.evaluate(()=>[document.documentElement.scrollHeight,document.querySelector('h1')?.innerText])});
+ console.log({mobile,fluid,viewport,original:await p.evaluate(()=>[document.documentElement.scrollHeight,document.querySelector('h1')?.innerText])});
  const data=async u=>{const a=await get(u);return a?'data:'+a.contentType.split(';')[0]+';base64,'+a.body.toString('base64'):u};
  const css=async (s,base)=>{
   const entries=[...s.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)];
@@ -79,7 +80,7 @@ try{
  const html=await p.evaluate(({values,sources,runtime})=>{
   document.querySelectorAll('link,style,img,video[poster],[style]').forEach((x,i)=>{
    const [v,s]=values[i];
-   if(x.tagName==='LINK'){let t=document.createElement('style');t.textContent=v;x.replaceWith(t)}
+   if(x.tagName==='LINK'){const t=document.createElement('style');const media=x.getAttribute('media');if(media)t.setAttribute('media',media);t.textContent=v;x.replaceWith(t)}
    else if(x.tagName==='STYLE')x.textContent=s;
    else {if(s)x.setAttribute('style',s);if(x.tagName==='IMG')x.src=v;if(x.tagName==='VIDEO')x.poster=v}
   });
@@ -92,7 +93,11 @@ try{
   const script=document.createElement('script');script.textContent=runtime;document.body.append(script);
   return document.documentElement.outerHTML
  },{values,sources:media.map(u=>embedded.get(u)||u),runtime:'('+restore.toString()+')()'});
- const result='<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+new URL(url).hostname+'</title><style>body{margin:0;background:#edf1f7}iframe{display:block;margin:auto;border:none;width:'+(mobile?'min(100%,'+w+'px)':w+'px')+';height:100dvh;background:white}</style><iframe allow="autoplay; fullscreen" sandbox="allow-scripts allow-popups" title="'+(mobile?'移动页面':'电脑页面')+'" srcdoc="'+html.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
+ const shell=fluid
+  ?'html,body{margin:0;height:100%;background:#fff;overflow:hidden}iframe{position:fixed;inset:0;border:none;width:100%;height:100%;background:#fff}'
+  :'body{margin:0;background:#edf1f7}iframe{display:block;margin:auto;border:none;width:'+(mobile?'min(100%,'+w+'px)':w+'px')+';height:100dvh;background:#fff}';
+ const layout=fluid?'pc-fluid':mobile?'mobile':'pc-fixed';
+ const result='<!doctype html><html data-save-web-html="'+layout+'"'+(fluid?'':' data-frame-width="'+w+'"')+'><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+new URL(url).hostname+'</title><style>'+shell+'</style><iframe allow="autoplay; fullscreen" sandbox="allow-scripts allow-popups" title="'+(mobile?'移动页面':'电脑页面')+'" srcdoc="'+html.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe></html>';
  fs.writeFileSync(out,result,{flag:'wx'});
  const check=await browser.newPage({offline:true,viewport:{width:+w,height:+h}});
  await check.goto(pathToFileURL(out).href,{waitUntil:'domcontentloaded',timeout:90000});await check.waitForTimeout(900);
