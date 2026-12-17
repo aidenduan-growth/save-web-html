@@ -1,0 +1,5 @@
+node_modules/
+outputs/
+*.html
+.DS_Store
+.env*

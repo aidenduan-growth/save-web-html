@@ -1,0 +1,4 @@
+interface:
+  display_name: "网页 HTML 下载器"
+  short_description: "保存电脑端和手机端整页 HTML，内嵌图片、样式与音视频，支持离线预览"
+  default_prompt: "用 $save-web-html 把这个网址分别保存成电脑端和手机端 HTML 文件。"
